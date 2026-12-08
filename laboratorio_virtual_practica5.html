@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorio virtual de reacciones</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Distribución: almacén | mesa + barra de transferencia | información */
+:root{--bg:#e9eef0;--panel:#fff;--fg:#17252b;--mute:#566a72;--line:#c5d2d7;--accent:#0b6e7f;--on:#fff;--bench:#d9e3e6;--top:#b9a083;--glass:#47636d;--glassfill:rgba(255,255,255,.45);--warn:#9a4b00;
+--f:Inter,system-ui,sans-serif;--h:"Space Grotesk",Inter,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f171a;--panel:#18242a;--fg:#e3edf0;--mute:#9bb0b8;--line:#31444c;--accent:#5cc4d4;--on:#06262c;--bench:#1d2c32;--top:#5b4a38;--glass:#a9c6cf;--glassfill:rgba(255,255,255,.07);--warn:#ffb866;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f171a;--panel:#18242a;--fg:#e3edf0;--mute:#9bb0b8;--line:#31444c;--accent:#5cc4d4;--on:#06262c;--bench:#1d2c32;--top:#5b4a38;--glass:#a9c6cf;--glassfill:rgba(255,255,255,.07);--warn:#ffb866;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--f);padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px}
+h1{font:700 20px var(--h);margin:0;margin-right:auto}
+h2{font:700 13px var(--h);margin:0 0 8px}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button:focus-visible,input:focus-visible,.it:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=number]{width:80px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.grid{display:grid;grid-template-columns:210px minmax(0,1fr) 250px;gap:10px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.tabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button{padding:4px 7px;font-size:12px}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+#shelf{display:flex;flex-direction:column;gap:4px;max-height:500px;overflow:auto}
+#shelf button{text-align:left}
+#shelf small{display:block;color:var(--mute);font-size:11px}
+#wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bench)}
+#bench{position:relative;height:540px;min-width:520px}
+#bench::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;background:var(--top)}
+.it{position:absolute;touch-action:none;user-select:none;cursor:grab;z-index:2}
+.it svg{overflow:visible;display:block}
+.it .lb{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;max-width:calc(100% + 12px);overflow:hidden;text-overflow:ellipsis;background:var(--panel);border-radius:4px;padding:0 4px;pointer-events:none}
+.it.sel .lb{background:var(--accent);color:var(--on)}
+.it.drag{cursor:grabbing;z-index:50!important;opacity:.85}
+.it.over{filter:drop-shadow(0 0 6px var(--accent))}
+.hint{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--mute);padding:24px;pointer-events:none}
+#bar{margin-top:8px;min-height:92px}
+#bar .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#msg{margin:8px 0 0;color:var(--warn);min-height:20px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0 0 8px;font-variant-numeric:tabular-nums}
+dt{color:var(--mute)}dd{margin:0;text-align:right}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+td{border-top:1px solid var(--line);padding:2px 0}td+td{text-align:right}
+details{margin-top:10px}summary{cursor:pointer;font:700 14px var(--h)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:8px}
+.steps ol{padding-left:18px;margin:0}.steps li{margin-bottom:5px}
+.bub{animation:up 1s linear infinite}
+@keyframes up{from{transform:translateY(0);opacity:1}to{transform:translateY(-34px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bub{animation:none}}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}#shelf{display:grid;grid-template-columns:1fr 1fr;max-height:210px}}
+</style>
+
+<header>
+ <h1>Laboratorio virtual · Práctica 5</h1>
+ <!--<label><input type="checkbox" id="teacher"> Modo profesor(composición y ecuaciones)</label> -->
+ <button id="clear">Vaciar la mesa</button>
+</header>
+<div class="grid">
+ <aside class="panel"><h2>Almacén</h2><div class="tabs" id="tabs" role="tablist"></div><div id="shelf"></div></aside>
+ <main style="min-width:0">
+  <div id="wrap"><div id="bench"><div class="hint" id="hint">Pulsa un elemento del almacén para ponerlo en la mesa.<br>Arrastra un objeto sobre otro para usarlo.</div></div></div>
+  <div class="panel" id="bar"></div>
+  <p id="msg" role="status"></p>
+ </main>
+ <aside class="panel"><h2>Información</h2><div id="info"></div></aside>
+</div>
+<details class="panel"><summary>Guion de la práctica y cómo hacerlo aquí</summary>
+<div class="steps">
+<div><h2>A · Descomposición</h2><ol>
+<li>Con la probeta o el campo de mL, añade 10 mL de agua oxigenada a un vaso de precipitados.</li>
+<li>Arrastra el detergente sobre el vaso y vierte un chorrito (1 mL). Anota si cambia algo.</li>
+<li>Arrastra la espátula sobre el KI, coge una punta (0,1 g) y arrástrala sobre el vaso.</li></ol></div>
+<div><h2>B · Sustitución</h2><ol>
+<li>Vidrio de reloj sobre la balanza, pulsa Tarar y pesa 2 g de CuSO₄ con la espátula.</li>
+<li>Pásalo a un vaso, añade 10 mL de agua y agita con la varilla.</li>
+<li>Vierte la disolución en un tubo de ensayo y arrastra el hierro sobre el tubo.</li>
+<li>Pon un vaso de 250 mL con agua en la placa y enciéndela. Arrastra la pinza sobre el tubo y el tubo sobre ese vaso (baño maría).</li></ol></div>
+<div><h2>C · Doble sustitución</h2><ol>
+<li>Pesa 0,5 g de CuSO₄ y pásalo a un vaso.</li>
+<li>Mide 5 mL de agua con la probeta, viértela en el vaso y agita.</li>
+<li>Arrastra la pipeta sobre el NaOH, aspira 4 mL y arrástrala sobre el vaso.</li>
+<li>Embudo sobre el erlenmeyer, filtro sobre el embudo y vierte el vaso sobre el embudo.</li></ol></div>
+</div>
+<p style="color:var(--mute)">Simulación escolar: las velocidades están aceleradas. Se supone agua oxigenada al 3 % y sulfato de cobre pentahidratado (CuSO₄·5H₂O). En un laboratorio real, usa gafas, guantes y bata.</p>
+</details>
+
+<script>
+const $=s=>document.querySelector(s);
+const REAG={
+ agua:{n:'Agua destilada',liq:{},d:'H₂O'},
+ h2o2:{n:'Agua oxigenada',liq:{H2O2:.88},d:'H₂O₂ 3 %'},
+ hcl:{n:'Ácido clorhídrico',liq:{H:1,Cl:1},d:'HCl 1 M · corrosivo'},
+ naoh:{n:'Hidróxido de sodio',liq:{Na:1,OH:1},d:'NaOH 1 M · corrosivo'},
+ det:{n:'Detergente',liq:{},det:1,d:'Lavavajillas'},
+ cuso4:{n:'Sulfato de cobre(II)',solid:'CuSO4s',col:'#2f7fd8',d:'CuSO₄·5H₂O sólido · nocivo'},
+ ki:{n:'Yoduro de potasio',solid:'KIs',col:'#f2f2ee',d:'KI sólido'},
+ fe:{n:'Hierro',solid:'Fe',col:'#6d7378',d:'Fe en trozos de 1 g'}
+};
+const KIND={
+ vaso:{n:'Vaso de precipitados 100 mL',s:'Vaso 100',w:90,h:106,cap:100,tare:48},
+ vaso250:{n:'Vaso de precipitados 250 mL',s:'Vaso 250',w:122,h:140,cap:250,tare:105},
+ erl:{n:'Erlenmeyer 100 mL',s:'Erlenmeyer',w:100,h:126,cap:100,tare:62},
+ probeta:{n:'Probeta de 10 mL',s:'Probeta 10',w:44,h:168,cap:10,tare:35},
+ tubo:{n:'Tubo de ensayo',s:'Tubo',w:34,h:132,cap:20,tare:15},
+ vidrio:{n:'Vidrio de reloj',s:'Vidrio de reloj',w:104,h:32,cap:3,tare:22},
+ gradilla:{n:'Gradilla con 2 tubos de ensayo',s:'Gradilla',w:128,h:66},
+ balanza:{n:'Balanza digital',s:'Balanza',w:146,h:72},
+ placa:{n:'Placa calefactora',s:'Placa',w:156,h:68},
+ pipeta:{n:'Pipeta 10 mL',s:'Pipeta',w:28,h:184,cap:10},
+ espatula:{n:'Espátula',s:'Espátula',w:24,h:136},
+ varilla:{n:'Varilla de vidrio',s:'Varilla',w:20,h:150},
+ embudo:{n:'Embudo',s:'Embudo',w:80,h:86,tare:30},
+ filtro:{n:'Papel de filtro de pliegues',s:'Filtro',w:62,h:56},
+ pinza:{n:'Pinza de madera',s:'Pinza',w:34,h:112},
+ frasco:{w:68,h:112},bote:{w:70,h:90}
+};
+const SHELF={
+ 'Reactivos':Object.keys(REAG).map(k=>['r:'+k,REAG[k].n,REAG[k].d]),
+ 'Material':['vaso','vaso250','erl','probeta','tubo','gradilla','vidrio','embudo','filtro'].map(k=>[k,KIND[k].n]),
+ 'Instrumentos':['balanza','placa','pipeta','espatula','varilla','pinza'].map(k=>[k,KIND[k].n])
+};
+let items=[],nid=1,sel=null,pending=null,act=null,tab='Reactivos';
+const get=id=>items.find(i=>i.id===id);
+const kids=p=>items.filter(i=>i.parent===p.id);
+const isCont=i=>!!(i&&i.c);
+const say=t=>{$('#msg').textContent=t||''};
+const fmt=(v,d=2)=>v.toFixed(d).replace('.',',');
+const mix=()=>({v:0,det:0,aq:{},s:{},T:20,foam:0,gas:0});
+const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
+
+function make(type,x,y){
+ let i;
+ if(type.startsWith('r:')){const r=type.slice(2);i={type:REAG[r].solid?'bote':'frasco',r}}
+ else i={type};
+ Object.assign(i,{id:nid++,parent:null,x:0,y:0});
+ if(KIND[i.type].cap)i.c=mix();
+ if(i.type==='placa'){i.set=0;i.T=20}
+ if(i.type==='balanza')i.zero=0;
+ if(i.type==='espatula')i.load=null;
+ const n=items.filter(o=>o.type===i.type&&!o.r).length;
+ i.name=i.r?({h2o2:'Agua oxig.',hcl:'HCl 1 M',naoh:'NaOH 1 M',cuso4:'CuSO₄',ki:'KI',agua:'Agua'}[i.r]||REAG[i.r].n):KIND[i.type].s+(n?' '+(n+1):'');
+ if(x==null){[x,y]=freeSpot(KIND[i.type])}
+ i.x=x;i.y=y;items.push(i);return i;
+}
+function freeSpot(k){
+ const W=Math.max($('#bench').clientWidth,520);
+ for(const base of [514,320,160])for(let x=10;x+k.w<W-6;x+=14){
+  const y=base-k.h-18;if(y<4)continue;
+  if(!items.some(o=>{const q=KIND[o.type];return x<o.x+q.w+10&&x+k.w+10>o.x&&y<o.y+q.h+18&&y+k.h+18>o.y}))return[x,y];
+ }
+ return[20+Math.random()*(W-k.w-40),40+Math.random()*200];
+}
+function addFromShelf(t){
+ const i=make(t);
+ if(t==='gradilla'){for(let s=0;s<2;s++){const u=make('tubo',0,0);u.parent=i.id;u.slot=s}}
+ sel=i.id;act=null;say('');layout();draw();
+}
+function remove(i){kids(i).forEach(remove);items=items.filter(o=>o!==i);if(sel===i.id)sel=null;if(act&&(act.a===i||act.b===i))act=null}
+
+function layout(){
+ const place=p=>{const P=KIND[p.type];kids(p).forEach(c=>{const C=KIND[c.type];let x=p.x+(P.w-C.w)/2,y=p.y-C.h;
+  if(p.type==='balanza')y+=12;else if(p.type==='placa')y+=10;
+  else if(p.type==='gradilla'){x=p.x+22+c.slot*50;y=p.y+P.h-C.h-8}
+  else if(c.type==='embudo')y+=34;
+  else if(c.type==='tubo')y=p.y+P.h-C.h-12;
+  c.x=x;c.y=y;place(c)})};
+ items.filter(i=>!i.parent).forEach(i=>{const k=KIND[i.type],W=Math.max($('#bench').clientWidth,520);
+  i.x=Math.max(0,Math.min(W-k.w,i.x));const rise=p=>Math.max(0,...kids(p).map(c=>p.y-c.y+rise(c)));place(i);i.y=Math.max(Math.min(rise(i),520-k.h),Math.min(520-k.h,i.y));place(i)});
+}
+
+/* ---------- química ---------- */
+const MM={CuSO4s:249.7,KIs:166,Fe:55.85,Cu:63.55,CuOH2:97.56,FeOH2:89.86,CuO:79.55};
+function react(c,dt,stir){
+ const a=c.aq,s=c.s,V=c.v/1000;let heat=0,gas=0;
+ if(c.v>0.05){
+  if(s.CuSO4s>0){const room=Math.max(0,1.2*V-(a.Cu||0));const n=Math.min(room,s.CuSO4s*(stir?1:Math.min(1,dt*.006*(1+(c.T-20)/20))));s.CuSO4s-=n;add(a,'Cu',n);add(a,'SO4',n)}
+  if(s.KIs>0){const n=s.KIs*(stir?1:Math.min(1,dt*.8));s.KIs-=n;add(a,'K',n);add(a,'I',n)}
+  let n=Math.min(a.H||0,a.OH||0);if(n>0){a.H-=n;a.OH-=n;heat+=n*57000}
+  for(const [ion,pp] of [['Cu','CuOH2'],['Fe','FeOH2']]){
+   n=Math.min(a[ion]||0,(a.OH||0)/2);if(n>1e-12){a[ion]-=n;a.OH-=2*n;add(s,pp,n)}
+   n=Math.min(s[pp]||0,(a.H||0)/2);if(n>1e-12){s[pp]-=n;a.H-=2*n;add(a,ion,n)}
+  }
+  const q=Math.pow(2,(c.T-20)/20);
+  if(s.CuOH2>0&&c.T>70){n=s.CuOH2*Math.min(1,dt*.1);s.CuOH2-=n;add(s,'CuO',n)}
+  if(s.Fe>0&&a.Cu>1e-7){n=Math.min(s.Fe,a.Cu*Math.min(1,dt*.018*q*(stir?3:1)));a.Cu-=n;s.Fe-=n;add(a,'Fe',n);add(s,'Cu',n);heat+=n*150000}
+  if(s.Fe>0&&a.H>1e-6){n=Math.min(s.Fe,a.H/2*Math.min(1,dt*.01*q));a.H-=2*n;s.Fe-=n;add(a,'Fe',n);gas+=n*24000;heat+=n*88000}
+  if(a.H2O2>1e-7){const k=2e-6+(a.I?.1*Math.min(1,a.I/V/.05):0);n=a.H2O2*Math.min(1,k*q*dt);a.H2O2-=n;gas+=n/2*24000;heat+=n*98000}
+ }
+ c.T+=heat/(4.18*(c.v+12));
+ c.gas=gas/dt;
+ if(c.det>0)c.foam+=gas*1.6;
+ c.foam*=Math.pow(.992,dt);
+}
+const has=(o,k)=>(o[k]||0)>2e-6;
+function pH(c){const V=c.v/1000;if(V<=0)return null;const a=c.aq;
+ if((a.H||0)/V>1e-6)return -Math.log10(a.H/V);
+ if((a.OH||0)/V>1e-6)return 14+Math.log10(a.OH/V);
+ if(has(a,'Cu'))return .5*(8-Math.log10(a.Cu/V));
+ if(has(a,'H2O2'))return 4.8;return 7}
+function liquidColor(c){
+ const V=c.v/1000,a=c.aq,l=[];
+ if(a.Cu/V>.002)l.push([[32,128,222],Math.min(.85,.2+a.Cu/V*.9)]);
+ if(a.Fe/V>.002)l.push([[120,176,96],Math.min(.7,.2+a.Fe/V*.6)]);
+ if(has(a,'I')&&has(a,'H2O2'))l.push([[200,140,20],.6]);
+ if(!l.length)return c.det>0?'rgba(150,205,120,.35)':'rgba(140,180,200,.28)';
+ const W=l.reduce((t,x)=>t+x[1],0),rgb=[0,1,2].map(i=>Math.round(l.reduce((t,x)=>t+x[0][i]*x[1],0)/W));
+ return `rgba(${rgb},${Math.max(...l.map(x=>x[1])).toFixed(2)})`;
+}
+const PPT={CuOH2:'#4aa8e0',FeOH2:'#6f8f68',CuO:'#2a2522',CuSO4s:'#1f64c0',KIs:'#eeeee8'};
+function look(c){
+ const t=[],s=c.s,a=c.aq,V=c.v/1000;
+ if(c.v<=.05){if(has(s,'CuSO4s'))t.push('Cristales azules');if(has(s,'KIs'))t.push('Cristales blancos')}
+ else{
+  let col='incoloro';const cu=a.Cu/V>.01,fe=a.Fe/V>.01;
+  if(cu&&fe)col='azul verdoso';else if(cu)col='azul';else if(fe)col='verde pálido';
+  if(has(a,'I')&&has(a,'H2O2'))col='amarillo pardo';
+  t.push('Líquido '+col);
+  if(has(s,'CuSO4s'))t.push('cristales azules sin disolver');
+  if(has(s,'CuOH2'))t.push('sólido azul gelatinoso');
+  if(has(s,'FeOH2'))t.push('sólido verdoso');
+  if(has(s,'CuO'))t.push('sólido negro');
+ }
+ if(has(s,'Fe'))t.push('trozo de hierro gris');
+ if(has(s,'Cu'))t.push('depósito rojizo sobre el metal');
+ if(c.gas>.03)t.push(c.gas>1?'burbujeo intenso':'burbujas');
+ if(c.foam>3)t.push('espuma abundante');
+ if(c.T>40&&c.v>0)t.push('está caliente');
+ return t.length?t.join(', ')+'.':'Vacío.';
+}
+
+/* ---------- trasvases ---------- */
+function fromBottle(r,ml){const m=mix();m.v=ml;if(REAG[r].det)m.det=ml;for(const k in REAG[r].liq)m.aq[k]=REAG[r].liq[k]*ml/1000;return m}
+function take(c,ml,solids){
+ const f=c.v>0?Math.min(1,ml/c.v):1,m=mix();m.T=c.T;m.v=c.v*f;m.det=c.det*f;c.v-=m.v;c.det-=m.det;
+ for(const k in c.aq){m.aq[k]=c.aq[k]*f;c.aq[k]-=m.aq[k]}
+ if(solids)for(const k in c.s){if(k==='Fe'||k==='Cu')continue;m.s[k]=c.s[k]*f;c.s[k]-=m.s[k]}
+ return m;
+}
+function put(c,m){
+ const w=c.v+12,u=m.v;c.T=(c.T*w+m.T*u)/(w+u);c.v+=m.v;c.det+=m.det;
+ for(const k in m.aq)add(c.aq,k,m.aq[k]);for(const k in m.s)add(c.s,k,m.s[k]);
+}
+const funnelOf=b=>b.type==='embudo'?b:kids(b).find(k=>k.type==='embudo');
+function pour(a,b,ml){
+ const fun=funnelOf(b),dest=b.type==='embudo'?get(b.parent):b;
+ if(!isCont(dest))return say('Coloca antes el embudo sobre un erlenmeyer.');
+ const room=KIND[dest.type].cap-dest.c.v;
+ if(room<.001)return say(dest.name+' está lleno.');
+ let v=Math.min(ml,room);let m;
+ if(a.r)m=fromBottle(a.r,v);
+ else{if(a.c.v<=.001&&!Object.values(a.c.s).some(x=>x>1e-7))return say(a.name+' está vacío.');v=Math.min(v,a.c.v);m=take(a.c,v,true)}
+ if(fun&&fun.paper){for(const k in m.s)add(fun.res,k,m.s[k]);m.s={}}
+ put(dest.c,m);
+ say(ml>room+.001?`Solo cabían ${fmt(room,1)} mL en ${dest.name}.`:'');
+}
+
+/* ---------- uso de un objeto sobre otro ---------- */
+function use(a,b){
+ act=null;say('');
+ if(a===b)return;
+ const t=a.type,u=b.type;
+ const top=kids(b)[0];
+ if((u==='balanza'||u==='placa')){
+  if(a.c||t==='embudo'){
+   if(u==='placa'&&t==='tubo')return say('No calientes el tubo directamente. Usa un baño maría: vaso con agua en la placa.');
+   if(!top&&a.c&&t!=='pipeta'){a.parent=b.id;sel=a.id;return}
+  }
+  if(top)return use(a,top);
+  return say('Ahí solo se colocan recipientes.');
+ }
+ if(u==='gradilla'){if(t!=='tubo')return say('La gradilla es para tubos de ensayo.');const s=[0,1].find(n=>!kids(b).some(k=>k.slot===n&&k!==a));if(s==null)return say('La gradilla está llena.');a.parent=b.id;a.slot=s;return}
+ if(t==='embudo'){if(!['erl','vaso','vaso250','probeta','tubo'].includes(u)||funnelOf(b))return say('El embudo va sobre un erlenmeyer.');a.parent=b.id;a.res=a.res||{};return}
+ if(t==='filtro'){const f=funnelOf(b);if(!f)return say('El filtro va dentro del embudo.');f.paper=true;f.res=f.res||{};remove(a);sel=f.id;return}
+ if(t==='pinza'){if(u!=='tubo')return say('La pinza sirve para sujetar tubos de ensayo.');b.clamp=true;remove(a);sel=b.id;return}
+ if(t==='tubo'&&(u==='vaso'||u==='vaso250')){
+  const onPlate=b.parent&&get(b.parent).type==='placa';
+  if(a.clamp){if(b.c.v<20)return say('El baño maría necesita al menos 20 mL de agua en el vaso.');a.parent=b.id;sel=a.id;return}
+  if(onPlate&&get(b.parent).set>0)return say('Sujeta el tubo con la pinza de madera antes de ponerlo al baño maría.');
+ }
+ if(t==='varilla'){if(!b.c||u==='pipeta')return say('Agita dentro de un recipiente.');act={kind:'stir',a,b};return}
+ if(t==='espatula'){
+  if(b.r&&REAG[b.r].solid){if(b.r==='fe')return say('El hierro está en trozos: arrastra su bote sobre el recipiente.');act={kind:'scoop',a,b};return}
+  if(b.c&&u!=='pipeta'){if(!a.load)return say('La espátula está vacía. Arrástrala primero sobre un reactivo sólido.');act={kind:'drop',a,b};return}
+  return say('La espátula no se usa ahí.');
+ }
+ if(u==='espatula')return use(b,a);
+ if(a.r&&REAG[a.r].solid){
+  if(!b.c||u==='pipeta')return say('Arrástralo sobre un recipiente.');
+  if(a.r==='fe'){act={kind:'iron',a,b};return}
+  return say('Coge el sólido con la espátula.');
+ }
+ if(t==='pipeta'){
+  if(a.c.v>.001){if(!b.c&&u!=='embudo')return say('No devuelvas líquido al frasco: lo contaminarías.');act={kind:'dispense',a,b};return}
+  if(b.c||(b.r&&!REAG[b.r].solid)){act={kind:'draw',a,b};return}
+  return say('Aspira de un frasco o un recipiente con líquido.');
+ }
+ if(u==='pipeta')return use(b,a);
+ if(t==='vidrio'&&b.c){act={kind:'tip',a,b};return}
+ if((a.c||(a.r&&!REAG[a.r].solid))&&(b.c||u==='embudo')){act={kind:'pour',a,b};return}
+ say('Esos dos objetos no se pueden combinar así.');
+}
+const num=()=>{const v=parseFloat(($('#amt')||{}).value);return v>0?v:0};
+function run(kind){
+ const {a,b}=act;say('');
+ if(kind==='pour')pour(a,b,num());
+ if(kind==='tip'){const m=take(a.c,a.c.v,true);a.c.s={};const f=funnelOf(b);const d=b;if(f&&f.paper){for(const k in m.s)add(f.res,k,m.s[k]);m.s={}}put(d.c,m);act=null}
+ if(kind==='draw'){const v=Math.min(num(),10-a.c.v);if(v<=0)return say('La pipeta está llena.');
+  if(!b.r&&b.c.v<=.001)return say(b.name+' no tiene líquido.');
+  put(a.c,b.r?fromBottle(b.r,v):take(b.c,v,false));act=null;say(`La pipeta contiene ${fmt(a.c.v,1)} mL. Arrástrala sobre el recipiente de destino.`)}
+ if(kind==='dispense'){const dest=b.type==='embudo'?get(b.parent):b;if(!isCont(dest))return say('Coloca antes el embudo sobre un erlenmeyer.');
+  const v=Math.min(num(),a.c.v,KIND[dest.type].cap-dest.c.v);put(dest.c,take(a.c,v,false))}
+ if(kind==='scoop'){const g=Math.min(num(),1);if(num()>1)say('En la espátula cabe 1 g como máximo.');a.load={r:b.r,g};act=null;if(!$('#msg').textContent)say(`Espátula con ${fmt(g)} g. Arrástrala sobre el destino.`)}
+ if(kind==='drop'){const L=a.load;if(!L)return;add(b.c.s,REAG[L.r].solid,L.g/MM[REAG[L.r].solid]);a.load=null;act=null}
+ if(kind==='iron'){if(b.type==='vidrio'||b.c){add(b.c.s,'Fe',1/MM.Fe)}}
+ if(kind==='stir'){react(b.c,.1,true);b.stirUntil=Date.now()+1200}
+ draw(true);
+}
+
+/* ---------- dibujo ---------- */
+const G='stroke="var(--glass)" stroke-width="2" stroke-linejoin="round"';
+function grains(s,cx,y,w){let o='';for(const k of ['CuSO4s','KIs']){const g=(s[k]||0)*MM[k];if(g<.005)continue;const n=Math.min(30,Math.ceil(g*14));for(let i=0;i<n;i++){const x=cx+((i*37)%100/100-.5)*w*Math.min(1,.35+g/2),yy=y-((i*53)%10)/10*Math.min(12,3+g*4);o+=`<rect x="${x.toFixed(1)}" y="${(yy-3).toFixed(1)}" width="4" height="4" fill="${PPT[k]}" stroke="#555" stroke-width=".4"/>`}}return o}
+const SHAPE={
+ vaso:(w,h)=>`M4 4 L8 8 V${h-8} Q8 ${h-2} 16 ${h-2} H${w-16} Q${w-8} ${h-2} ${w-8} ${h-8} V6`,
+ vaso250:(w,h)=>SHAPE.vaso(w,h),
+ erl:(w,h)=>`M36 4 H64 M39 4 V42 L8 ${h-12} Q4 ${h-2} 16 ${h-2} H84 Q96 ${h-2} 92 ${h-12} L61 42 V4`,
+ probeta:(w,h)=>`M8 4 L12 8 V${h-10} H32 V6 M4 ${h-2} H40 L34 ${h-10} H10 Z`,
+ tubo:(w,h)=>`M5 3 V${h-14} a12 12 0 0 0 24 0 V3`
+};
+const BOX={vaso:[9,14,72,90],vaso250:[9,16,104,122],erl:[6,42,88,82],probeta:[13,22,18,136],tubo:[6,14,22,114]};
+function vessel(i){
+ const k=KIND[i.type],c=i.c,[bx,by,bw,bh]=BOX[i.type],id='cl'+i.id;
+ const lh=c.v>0?Math.max(4,Math.min(1,c.v/k.cap)*bh):0,ly=by+bh-lh,cx=bx+bw/2;
+ const clip=i.type==='erl'?`<path d="M39 4 V42 L8 114 Q4 124 16 124 H84 Q96 124 92 114 L61 42 V4Z"/>`:i.type==='tubo'?`<path d="M6 3 V118 a11 11 0 0 0 22 0 V3Z"/>`:`<rect x="${bx}" y="0" width="${bw}" height="${by+bh}" rx="7"/>`;
+ let inner=lh?`<rect x="0" y="${ly}" width="${k.w}" height="${lh+4}" fill="${liquidColor(c)}"/>`:'';
+ const solid=['CuOH2','FeOH2','CuO'].filter(p=>(c.s[p]||0)>2e-6);
+ solid.forEach((p,n)=>{const ph=Math.min(lh||8,6+Math.sqrt(c.s[p]*1000)*12);inner+=`<rect x="0" y="${by+bh-ph-n*5}" width="${k.w}" height="${ph+4}" fill="${PPT[p]}" opacity=".88"/>`});
+ inner+=grains(c.s,cx,by+bh,bw*.85);
+ const fe=(c.s.Fe||0)*MM.Fe,cu=(c.s.Cu||0)*MM.Cu;
+ if(fe>.01||cu>.01){const w=Math.min(bw*.8,18),y=by+bh-30;inner+=`<g transform="rotate(14 ${cx} ${y+15})">${fe>.01?`<rect x="${cx-w/4}" y="${y}" width="${w/2}" height="30" rx="2" fill="#6d7378"/>`:''}${cu>.01?`<rect x="${cx-w/4-2}" y="${y+3}" width="${w/2+4}" height="27" rx="4" fill="#b4562c" opacity="${Math.min(1,cu*3).toFixed(2)}"/>`:''}</g>`}
+ let ticks='';const n=i.type==='probeta'?10:5;if(i.type!=='tubo')for(let t=1;t<=n;t++){const y=by+bh-bh*t/n;ticks+=`<path d="M${bx+2} ${y}h${t%5?6:10}" stroke="var(--glass)"/>`;if(i.type!=='probeta'&&i.type!=='erl')ticks+=`<text x="${bx+14}" y="${y+3}" font-size="8" fill="var(--mute)">${k.cap*t/n}</text>`}
+ let foam='';if(c.foam>1){const total=Math.min(c.foam/k.cap,2.2)*bh;let y=ly;for(let r=0;r*7<total;r++){y=ly-r*7;const spread=y<8?bw*1.15:bw*.84;for(let q=0;q<spread/11;q++)foam+=`<circle cx="${(cx-spread/2+q*11+(r%2)*5).toFixed(1)}" cy="${y}" r="6" fill="#f6f7ee" stroke="#c9cdb8" stroke-width=".7"/>`}}
+ let bubbles='';if(c.gas>.03&&lh){const n=Math.min(18,3+Math.round(c.gas*3));for(let q=0;q<n;q++)bubbles+=`<circle class="bub" style="animation-delay:-${(q*.17%1).toFixed(2)}s" cx="${cx+((q*41)%100/100-.5)*bw*.6}" cy="${by+bh-4}" r="${1.5+q%3}" fill="rgba(255,255,255,.85)" stroke="var(--glass)" stroke-width=".6"/>`}
+ let clamp=i.clamp?`<g fill="#c99a5b" stroke="#7a5527"><rect x="-26" y="18" width="62" height="7" rx="2"/><rect x="-26" y="28" width="62" height="7" rx="2"/><circle cx="-4" cy="26" r="5" fill="#999"/></g>`:'';
+ return `<clipPath id="${id}">${clip}</clipPath><path d="${SHAPE[i.type](k.w,k.h)}" fill="var(--glassfill)" stroke="none"/><g clip-path="url(#${id})">${inner}${bubbles}</g>${ticks}<path d="${SHAPE[i.type](k.w,k.h)}" fill="none" ${G}/>${foam}${clamp}`;
+}
+function art(i){
+ const k=KIND[i.type],w=k.w,h=k.h,c=i.c;
+ if(BOX[i.type])return vessel(i);
+ switch(i.type){
+  case'frasco':{const col={h2o2:'#8a5a2b',det:'#4f9d4a',agua:'#4b93b8',hcl:'#b8473c',naoh:'#6c5bb0'}[i.r];return `<rect x="22" y="2" width="24" height="14" rx="3" fill="${col}"/><path d="M26 16h16v10q22 6 22 20v60q0 4-5 4H9q-5 0-5-4V46q0-14 22-20Z" fill="${col}" fill-opacity=".35" ${G}/><rect x="8" y="56" width="52" height="34" fill="#fff"/><text x="34" y="77" text-anchor="middle" font-size="12" font-weight="700" fill="#17252b">${{agua:'H₂O',h2o2:'H₂O₂',hcl:'HCl 1M',naoh:'NaOH 1M',det:'Jabón'}[i.r]}</text>`}
+  case'bote':return `<rect x="10" y="2" width="50" height="14" rx="3" fill="#3a4a52"/><rect x="5" y="16" width="60" height="72" rx="9" fill="var(--glassfill)" ${G}/><rect x="9" y="58" width="52" height="26" rx="5" fill="${REAG[i.r].col}"/><rect x="11" y="26" width="48" height="24" fill="#fff"/><text x="35" y="43" text-anchor="middle" font-size="13" font-weight="700" fill="#17252b">${{cuso4:'CuSO₄',ki:'KI',fe:'Fe'}[i.r]}</text>`;
+  case'vidrio':{const s=c.s;let o=`<path d="M2 12 Q52 42 102 12" fill="var(--glassfill)" ${G}/>`+grains(s,52,25,64);if(s.Fe>0)o+=`<rect x="38" y="16" width="30" height="8" fill="#6d7378"/>`;if(c.v>0)o+=`<ellipse cx="52" cy="21" rx="28" ry="4" fill="${liquidColor(c)}"/>`;return o}
+  case'gradilla':return `<g fill="#c99a5b" stroke="#7a5527"><rect x="2" y="14" width="124" height="9" rx="2"/><rect x="2" y="55" width="124" height="10" rx="2"/><rect x="5" y="14" width="8" height="48"/><rect x="115" y="14" width="8" height="48"/></g>`;
+  case'balanza':{const r=weigh(i);return `<rect x="22" y="2" width="102" height="9" rx="3" fill="#aab6bc" stroke="#667"/><rect x="62" y="11" width="22" height="8" fill="#667"/><rect x="3" y="18" width="140" height="52" rx="8" fill="#dfe6e9" stroke="#667"/><rect x="26" y="29" width="94" height="30" rx="4" fill="#102a1c"/><text x="113" y="50" text-anchor="end" font-size="17" fill="#7dffae" font-family="monospace">${fmt(r)} g</text>`}
+  case'placa':return `<rect x="14" y="2" width="128" height="12" rx="3" fill="${i.T>45?'#c8472f':'#5a666d'}"/><rect x="3" y="14" width="150" height="52" rx="8" fill="#dfe6e9" stroke="#667"/><circle cx="34" cy="40" r="13" fill="#3a4a52"/><path d="M34 40 L${34+11*Math.sin(i.set/40-1.2)} ${40-11*Math.cos(i.set/40-1.2)}" stroke="#fff" stroke-width="3"/><text x="100" y="45" text-anchor="middle" font-size="14" fill="#17252b" font-family="monospace">${i.set?Math.round(i.T)+' °C':'OFF'}</text>`;
+  case'pipeta':{const lh=c.v*11;return `<circle cx="14" cy="16" r="13" fill="#c0463c"/><path d="M9 28h10v130l-4 24h-2l-4-24Z" fill="var(--glassfill)" ${G}/>${lh?`<rect x="10" y="${158-lh}" width="8" height="${lh}" fill="${liquidColor(c)}"/>`:''}${[1,2,3,4,5,6,7,8,9,10].map(t=>`<path d="M10 ${158-t*11}h4" stroke="var(--glass)"/>`).join('')}`}
+  case'espatula':return `<rect x="9" y="2" width="6" height="106" rx="3" fill="#9aa8b0" stroke="#566"/><path d="M5 106h14v20q-7 12-14 0Z" fill="#c3ced4" stroke="#566"/>${i.load?`<ellipse cx="12" cy="122" rx="${5+i.load.g*5}" ry="${3+i.load.g*4}" fill="${REAG[i.load.r].col}" stroke="#555"/>`:''}`;
+  case'varilla':return `<rect x="7" y="3" width="6" height="144" rx="3" fill="var(--glassfill)" ${G}/>`;
+  case'pinza':return `<g fill="#c99a5b" stroke="#7a5527"><path d="M7 4h8v76l-6 28H5Z"/><path d="M19 4h8l2 104h-4l-6-28Z"/><circle cx="17" cy="50" r="7" fill="#999"/></g>`;
+  case'filtro':return `<path d="M3 8 L59 8 L31 52Z" fill="#faf8f0" stroke="#999"/>${[13,22,31,40,49].map(x=>`<path d="M${x} 8L31 52" stroke="#bbb"/>`).join('')}`;
+  case'embudo':{const r=i.res||{},col=['CuO','CuOH2','FeOH2','CuSO4s','KIs'].find(p=>(r[p]||0)>2e-6);return `${i.paper?`<path d="M8 6 L72 6 L40 42Z" fill="#faf8f0" stroke="#999"/>`:''}${col?`<path d="M23 22 L57 22 L40 40Z" fill="${PPT[col]}"/>`:''}<path d="M3 4 H77 L45 46 V84 L35 78 V46 Z" fill="var(--glassfill)" ${G}/>`}
+ }
+ return'';
+}
+function weigh(b){let m=0;const walk=p=>kids(p).forEach(c=>{m+=KIND[c.type].tare||0;if(c.c){m+=c.c.v;for(const k in c.c.s)m+=c.c.s[k]*MM[k]}walk(c)});walk(b);return Math.round((m-b.zero)*100)/100+0}
+
+const els=new Map();
+function draw(){
+ const B=$('#bench');layout();
+ for(const [id,el] of els)if(!get(id)){el.remove();els.delete(id)}
+ for(const i of items){
+  let el=els.get(i.id);const k=KIND[i.type];
+  if(!el){el=document.createElement('div');el.className='it';el.tabIndex=0;el.dataset.id=i.id;el.style.width=k.w+'px';el.style.height=k.h+'px';el.innerHTML=`<svg width="${k.w}" height="${k.h}"></svg><span class="lb"></span>`;B.appendChild(el);els.set(i.id,el)}
+  if(!el.classList.contains('drag')){el.style.left=i.x+'px';el.style.top=i.y+'px'}
+  let depth=0,p=i;while(p.parent){p=get(p.parent);depth++}
+  el.style.zIndex=2+depth;
+  el.classList.toggle('sel',sel===i.id);
+  const html=art(i);if(el._h!==html){el.firstChild.innerHTML=html;el._h=html}
+  const lb=el.lastChild;lb.textContent=i.name;lb.style.display=(i.parent&&get(i.parent).type!=='balanza'&&sel!==i.id)||i.type==='embudo'&&sel!==i.id?'none':'';
+  el.setAttribute('aria-label',i.name);
+ }
+ $('#hint').hidden=items.length>0;
+ drawBar();drawInfo();
+}
+let barSig='';
+function setHTML(el,h){if(el._h!==h){el.innerHTML=h;el._h=h}}
+function drawBar(){
+ const bar=$('#bar');
+ const i=get(sel);
+ const sig=act?[act.kind,act.a.id,act.b.id].join():'s'+sel+(i?[i.type,i.parent,i.set,!!i.load,!!i.clamp,!!i.paper,pending].join():'');
+ if(sig===barSig)return;barSig=sig;
+ let h='';
+ const amt=(v,u,presets)=>`<input type="number" id="amt" min="0" step="any" value="${v}" aria-label="Cantidad en ${u}"> ${u} ${presets.map(p=>`<button data-set="${p[0]}">${p[1]}</button>`).join('')}`;
+ const ml=[[1,'1'],[4,'4'],[5,'5'],[10,'10']];
+ if(act){
+  const {kind,a,b}=act,go=(t,k=kind)=>`<button class="pri" data-run="${k}">${t}</button>`;
+  const head=t=>`<h2>${t}</h2><div class="row">`;
+  if(kind==='pour')h=head(`${a.name} → ${b.name}`)+amt(a.r==='det'?1:a.r?10:+a.c.v.toFixed(2)||1,'mL',ml)+go('Verter')+'<button data-hold>Mantener para verter</button>';
+  if(kind==='tip')h=head(`${a.name} → ${b.name}`)+go('Pasar todo el sólido');
+  if(kind==='draw')h=head(`Aspirar de ${b.name}`)+amt(4,'mL',ml)+go('Aspirar');
+  if(kind==='dispense')h=head(`Pipeta → ${b.name}`)+amt(+a.c.v.toFixed(2),'mL',ml)+go('Dispensar');
+  if(kind==='scoop')h=head(`Coger de ${b.name}`)+amt(.5,'g',[[.01,'0,01'],[.1,'punta 0,1'],[.5,'0,5'],[1,'1']])+go('Coger');
+  if(kind==='drop')h=head(`Espátula → ${b.name}`)+go('Depositar sólido');
+  if(kind==='iron')h=head(`Hierro → ${b.name}`)+go('Añadir un trozo (1 g)');
+  if(kind==='stir')h=head(`Varilla en ${b.name}`)+go('Agitar');
+  h+='<button data-cancel>Cerrar</button></div>';
+ }else if(i){
+  h=`<h2>${i.name}</h2><div class="row"><button data-pend class="${pending===i.id?'pri':''}">${pending===i.id?'Ahora pulsa el destino…':'Usar sobre…'}</button>`;
+  if(i.type==='balanza')h+='<button data-tare class="pri">Tarar</button>';
+  if(i.type==='placa')h+=[[0,'Apagar'],[60,'60 °C'],[90,'90 °C'],[120,'Máximo']].map(p=>`<button data-heat="${p[0]}" class="${i.set===p[0]?'pri':''}">${p[1]}</button>`).join('');
+  if(i.parent)h+='<button data-off>Sacar / separar</button>';
+  if(i.clamp)h+='<button data-unclamp>Quitar pinza</button>';
+  if(i.c||i.type==='embudo'||i.load)h+='<button data-wash>Vaciar y lavar</button>';
+  h+='<button data-del>Retirar de la mesa</button></div>';
+ }else h='<h2>Barra de transferencia</h2><div style="color:var(--mute)">Arrastra un objeto sobre otro, o selecciónalo y pulsa «Usar sobre…».</div>';
+ bar.innerHTML=h;
+}
+const SPEC={H2O2:'H₂O₂ (aq)',H:'H⁺',OH:'OH⁻',Na:'Na⁺',K:'K⁺',I:'I⁻',Cl:'Cl⁻',SO4:'SO₄²⁻',Cu:'Cu²⁺',Fe:'Fe²⁺'};
+const SOL={CuSO4s:'CuSO₄·5H₂O (s)',KIs:'KI (s)',Fe:'Fe (s)',Cu:'Cu (s)',CuOH2:'Cu(OH)₂ (s)',FeOH2:'Fe(OH)₂ (s)',CuO:'CuO (s)'};
+function drawInfo(){
+ const i=get(sel),T=$('#teacher')?.checked;let h='';
+ if(!i)h='<p style="color:var(--mute)">Selecciona un objeto de la mesa.</p>';
+ else{
+  h=`<p><b>${i.name}</b></p>`;
+  if(i.r)h+=`<p>${REAG[i.r].d}</p>`;
+  if(i.c){const c=i.c,p=pH(c);let m=0;for(const k in c.s)m+=c.s[k]*MM[k];
+   h+=`<dl><dt>Volumen</dt><dd>${fmt(c.v,i.type==='probeta'||i.type==='pipeta'?1:2)} mL</dd><dt>Temperatura</dt><dd>${fmt(c.T,1)} °C</dd><dt>pH</dt><dd>${p==null?'—':fmt(p,1)}</dd><dt>Sólido</dt><dd>${fmt(m)} g</dd></dl><p>${look(c)}</p>`;
+   if(T){let r='';if(c.v>0)for(const k in SPEC){const v=(c.aq[k]||0)/(c.v/1000);if(v>1e-4)r+=`<tr><td>${SPEC[k]}</td><td>${fmt(v,3)} M</td></tr>`}for(const k in SOL){const g=(c.s[k]||0)*MM[k];if(g>=.005)r+=`<tr><td>${SOL[k]}</td><td>${fmt(g)} g</td></tr>`}h+=r?`<table>${r}</table>`:''}
+  }
+  if(i.type==='balanza')h+=`<dl><dt>Lectura</dt><dd>${fmt(weigh(i))} g</dd></dl>`;
+  if(i.type==='placa')h+=`<dl><dt>Superficie</dt><dd>${Math.round(i.T)} °C</dd></dl>`;
+  if(i.load)h+=`<p>Lleva ${fmt(i.load.g)} g de ${REAG[i.load.r].n.toLowerCase()}.</p>`;
+  if(i.type==='embudo'){let m=0;for(const k in i.res||{})m+=i.res[k]*MM[k];h+=`<p>${i.paper?'Con filtro de pliegues.':'Sin filtro.'} Residuo retenido: ${fmt(m)} g.</p>`;if(T)for(const k in i.res||{})if(i.res[k]*MM[k]>=.005)h+=`<p>${SOL[k]}: ${fmt(i.res[k]*MM[k])} g</p>`}
+ }
+ if(T)h+=`<h2 style="margin-top:12px">Ecuaciones</h2><p>A) 2 H₂O₂ → 2 H₂O + O₂ (KI)<br>B) Fe + CuSO₄ → FeSO₄ + Cu<br>C) CuSO₄ + 2 NaOH → Cu(OH)₂↓ + Na₂SO₄<br>HCl: Fe + 2 HCl → FeCl₂ + H₂</p>`;
+ setHTML($('#info'),h);
+}
+
+/* ---------- eventos ---------- */
+function tabs(){
+ $('#tabs').innerHTML=Object.keys(SHELF).map(t=>`<button role="tab" aria-selected="${t===tab}" data-tab="${t}">${t}</button>`).join('');
+ $('#shelf').innerHTML=SHELF[tab].map(([k,n,d])=>`<button data-add="${k}">${n}${d?`<small>${d}</small>`:''}</button>`).join('');
+}
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;tabs()}};
+$('#shelf').onclick=e=>{const b=e.target.closest('[data-add]');if(b)addFromShelf(b.dataset.add)};
+$('#clear').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Pulsa otra vez para vaciar';setTimeout(()=>{delete b.dataset.sure;b.textContent='Vaciar la mesa'},3000);return}items=[];sel=pending=act=null;delete b.dataset.sure;b.textContent='Vaciar la mesa';say('');draw()};
+if($('#teacher'))$('#teacher').onchange=()=>draw();
+
+function select(i){
+ if(pending&&pending!==i.id){const a=get(pending);pending=null;sel=i.id;if(a)use(a,i)}
+ else{sel=i.id;act=null}
+ draw();
+}
+let drag=null;
+const related=(a,b)=>{while(b){if(b===a)return true;b=get(b.parent)}return false};
+function under(x,y,a){let best=null,bz=-1;for(const [id,el] of els){const o=get(id);if(!o||related(a,o))continue;const r=el.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top-6&&y<=r.bottom){const z=+el.style.zIndex*1e6-r.width*r.height;if(!best||z>bz){best=o;bz=z}}}return best}
+$('#bench').addEventListener('pointerdown',e=>{const el=e.target.closest('.it');if(!el)return;const i=get(+el.dataset.id);drag={i,el,sx:e.clientX,sy:e.clientY,x:i.x,y:i.y,moved:false};el.setPointerCapture(e.pointerId)});
+$('#bench').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)<6)return;drag.moved=true;drag.el.classList.add('drag');drag.el.style.left=drag.x+dx+'px';drag.el.style.top=drag.y+dy+'px';
+ const t=under(e.clientX,e.clientY,drag.i);els.forEach((el,id)=>el.classList.toggle('over',!!t&&t.id===id))});
+function end(e){
+ if(!drag)return;const d=drag;drag=null;d.el.classList.remove('drag');els.forEach(el=>el.classList.remove('over'));
+ if(!d.moved)return select(d.i);
+ const t=under(e.clientX,e.clientY,d.i);sel=d.i.id;pending=null;
+ if(t){if(d.i.parent&&t.id===d.i.parent){}else use(d.i,t)}
+ else{d.i.parent=null;d.i.x=d.x+e.clientX-d.sx;d.i.y=d.y+e.clientY-d.sy;act=null;say('')}
+ if(act)sel=act.b.id;
+ draw();
+}
+$('#bench').addEventListener('pointerup',end);
+$('#bench').addEventListener('pointercancel',()=>{if(drag){drag.el.classList.remove('drag');drag=null;draw()}});
+$('#bench').addEventListener('keydown',e=>{const el=e.target.closest('.it');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(get(+el.dataset.id))}});
+
+let hold=null;
+const stopHold=()=>{clearInterval(hold);hold=null};
+$('#bar').addEventListener('pointerdown',e=>{if(!e.target.closest('[data-hold]')||!act)return;stopHold();hold=setInterval(()=>{if(!act)return stopHold();pour(act.a,act.b,.25);draw()},100)});
+addEventListener('pointerup',stopHold);addEventListener('pointercancel',stopHold);
+$('#bar').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset,i=get(sel);
+ if(d.set){$('#amt').value=d.set;return}
+ if(d.run)return run(d.run);
+ if('cancel' in d){act=null;say('')}
+ if('pend' in d){pending=pending===i.id?null:i.id}
+ if('tare' in d){i.zero=0;i.zero=weigh(i)}
+ if(d.heat)i.set=+d.heat;
+ if('off' in d){const x=i.x;i.parent=null;i.x=x+90;i.y=400}
+ if('unclamp' in d){if(i.parent&&get(i.parent).type!=='gradilla')return say('Saca primero el tubo del baño.');i.clamp=false;make('pinza')}
+ if('wash' in d){if(i.c)i.c=mix();if(i.type==='embudo'){i.res={};i.paper=false}i.load=null}
+ if('del' in d)remove(i);
+ draw();
+};
+
+function step(dt){
+ for(const p of items.filter(i=>i.type==='placa')){p.T+=((p.set||20)-p.T)*dt*(p.set?.15:.04)}
+ for(const i of items){if(!i.c)continue;const c=i.c,par=get(i.parent);
+  let env=20,k=.006;
+  if(par&&par.type==='placa'){env=par.T;k=par.set?.06:.02}
+  else if(par&&par.c){env=par.c.T;k=.12}
+  c.T+=(env-c.T)*Math.min(1,k*dt);
+  if(c.v>0&&c.T>100){c.v=Math.max(0,c.v-(c.T-100)*.05);c.T=100}
+  react(c,dt,i.stirUntil>Date.now());
+ }
+}
+tabs();draw();
+setInterval(()=>{step(.1);if(!drag)draw()},100);
+</script>
+</html>
